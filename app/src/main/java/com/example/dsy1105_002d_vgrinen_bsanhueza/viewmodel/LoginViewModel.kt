@@ -67,7 +67,7 @@ class LoginViewModel(
 
             if (rol == null) {
                 _estado.update {
-                    it.copy(errores = LoginErrores(general = "Correo o contraseña incorrectos"))
+                    it.copy(errores = LoginErrores(general = "Usuario o contraseña incorrectos"))
                 }
                 return@launch
             }
@@ -83,17 +83,29 @@ class LoginViewModel(
         _estado.value = LoginUiState(correo = correo.trim(), rol = Rol.OPERADOR)
     }
 
+    // "Recordarme": al cerrar sesión se conserva el usuario escrito en el login
+    fun onRecordarmeChange(valor: Boolean) {
+        _estado.update { it.copy(recordarme = valor) }
+    }
+
     fun cerrarSesion() {
         // Cierra también la sesión de Firebase (si hubo login con Google/Apple)
         runCatching { FirebaseAuth.getInstance().signOut() }
-        _estado.value = LoginUiState()
+        val actual = _estado.value
+        _estado.value = if (actual.recordarme) {
+            LoginUiState(correo = actual.correo, recordarme = true)
+        } else {
+            LoginUiState()
+        }
     }
 
+    // El campo acepta un correo (usuarios de prueba) o un nombre de usuario (cuentas creadas
+    // en "Crear cuenta"). Si trae "@" se exige formato de correo.
     private fun validarCorreo(valor: String): String? {
         val v = valor.trim()
         return when {
             v.isEmpty() -> "Campo obligatorio"
-            !REGEX_CORREO.matches(v) -> "Correo inválido (ej: nombre@dominio.cl)"
+            '@' in v && !REGEX_CORREO.matches(v) -> "Correo inválido (ej: nombre@dominio.cl)"
             else -> null
         }
     }

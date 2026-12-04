@@ -3,11 +3,17 @@ package com.example.dsy1105_002d_vgrinen_bsanhueza
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.dsy1105_002d_vgrinen_bsanhueza.data.AppDatabase
 import com.example.dsy1105_002d_vgrinen_bsanhueza.data.GuardianCacheDatabase
@@ -53,8 +59,24 @@ class MainActivity : ComponentActivity() {
         usuarioPruebaRepository = UsuarioPruebaRepository(RetrofitInstance.api)
 
         enableEdgeToEdge()
+        // "Modo oscuro" (Perfil > App): parte encendido, como el mockup, y se recuerda
+        val ajustes = getSharedPreferences(AJUSTES, MODE_PRIVATE)
+
         setContent {
-            DSY1105002D_VGrinen_BSanhuezaTheme {
+            var modoOscuro by rememberSaveable {
+                mutableStateOf(ajustes.getBoolean(MODO_OSCURO, true))
+            }
+            // Íconos de la barra de estado legibles sobre el fondo del tema
+            LaunchedEffect(modoOscuro) {
+                val transparente = android.graphics.Color.TRANSPARENT
+                enableEdgeToEdge(
+                    statusBarStyle = if (modoOscuro) SystemBarStyle.dark(transparente)
+                    else SystemBarStyle.light(transparente, transparente),
+                    navigationBarStyle = if (modoOscuro) SystemBarStyle.dark(transparente)
+                    else SystemBarStyle.light(transparente, transparente)
+                )
+            }
+            DSY1105002D_VGrinen_BSanhuezaTheme(modoOscuro = modoOscuro) {
                 Scaffold { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
                         AppNavigation(
@@ -62,11 +84,21 @@ class MainActivity : ComponentActivity() {
                             cuentaRepository,
                             eventoRepository,
                             camaraRepository,
-                            usuarioPruebaRepository
+                            usuarioPruebaRepository,
+                            modoOscuro = modoOscuro,
+                            onModoOscuro = {
+                                modoOscuro = it
+                                ajustes.edit().putBoolean(MODO_OSCURO, it).apply()
+                            }
                         )
                     }
                 }
             }
         }
+    }
+
+    private companion object {
+        const val AJUSTES = "ajustes_app"
+        const val MODO_OSCURO = "modo_oscuro"
     }
 }

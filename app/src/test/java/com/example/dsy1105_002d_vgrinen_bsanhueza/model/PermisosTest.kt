@@ -11,14 +11,14 @@ class PermisosTest : StringSpec({
         Rol.ADMIN.secciones() shouldContainExactly listOf(Seccion.USUARIOS, Seccion.PERFIL)
     }
 
-    "el Supervisor ve indicadores, eventos y cámaras" {
+    "el Supervisor ve indicadores, eventos, cámaras y alertas" {
         Rol.SUPERVISOR.secciones() shouldContainExactly
-            listOf(Seccion.PANEL, Seccion.EVENTOS, Seccion.CAMARAS, Seccion.PERFIL)
+            listOf(Seccion.PANEL, Seccion.CAMARAS, Seccion.EVENTOS, Seccion.ALERTAS, Seccion.PERFIL)
     }
 
-    "el Operador ve eventos y cámaras, sin el panel de indicadores" {
+    "el Operador parte en Inicio y ve eventos, cámaras y alertas, sin el panel de indicadores" {
         Rol.OPERADOR.secciones() shouldContainExactly
-            listOf(Seccion.EVENTOS, Seccion.CAMARAS, Seccion.PERFIL)
+            listOf(Seccion.INICIO, Seccion.CAMARAS, Seccion.EVENTOS, Seccion.ALERTAS, Seccion.PERFIL)
     }
 
     "solo el Operador puede registrar acciones sobre un evento" {

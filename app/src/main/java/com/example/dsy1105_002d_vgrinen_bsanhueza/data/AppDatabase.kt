@@ -7,9 +7,10 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
 // version 2: se agregó la tabla "cuentas" (Crear cuenta)
+// version 3: "cuentas" guarda solo usuario y contraseña (sin correo, país ni preferencias)
 @Database(
     entities = [UsuarioEntity::class, CuentaEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

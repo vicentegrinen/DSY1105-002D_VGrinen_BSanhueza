@@ -1,5 +1,7 @@
 package com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,17 +11,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,24 +29,34 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.dsy1105_002d_vgrinen_bsanhueza.auth.ResultadoSocial
-import com.example.dsy1105_002d_vgrinen_bsanhueza.model.PAISES
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.BotonesSociales
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.SeparadorConTexto
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.BotonCircular
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.BotonPrincipal
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.CampoGuardian
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.MarcaInsercode
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.theme.paleta
 import com.example.dsy1105_002d_vgrinen_bsanhueza.viewmodel.RegistroCuentaViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+// "Crear cuenta" con el estilo del login del mockup: usuario, contraseña y confirmación.
+// Las cuentas nuevas entran como Operador.
 @Composable
 fun RegistroCuentaScreen(
     navController: NavController,
-    viewModel: RegistroCuentaViewModel,
-    // Se llama cuando el registro con Google/Apple termina bien (la cuenta queda creada y con sesión)
-    onSocialExito: (ResultadoSocial.Exito) -> Unit
+    viewModel: RegistroCuentaViewModel
 ) {
     val estado by viewModel.estado.collectAsState()
     val errores by viewModel.errores.collectAsState()
@@ -53,141 +64,92 @@ fun RegistroCuentaScreen(
 
     var mostrarClave by rememberSaveable { mutableStateOf(false) }
     var mostrarConfirmacion by rememberSaveable { mutableStateOf(false) }
-    var paisExpandido by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(paleta.fondo)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Crear cuenta", style = MaterialTheme.typography.headlineMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            BotonCircular(Icons.AutoMirrored.Outlined.ArrowBack, "Volver", { navController.popBackStack() })
+            MarcaInsercode()
+        }
 
-        // Registro rápido con Google / Apple
-        BotonesSociales(
-            onExito = onSocialExito,
-            textoGoogle = "Registrarse con Google",
-            textoApple = "Registrarse con Apple"
-        )
-        SeparadorConTexto("o crea una cuenta con tu correo")
+        InsigniaAccesoSeguro(texto = "Registro seguro", modifier = Modifier.padding(top = 8.dp))
 
-        // Correo
-        OutlinedTextField(
-            value = estado.correo,
-            onValueChange = viewModel::onCorreoChange,
-            label = { Text("Correo electrónico *") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            isError = errores.correo != null,
-            supportingText = { errores.correo?.let { Text(it) } },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // Contraseña
-        OutlinedTextField(
-            value = estado.clave,
-            onValueChange = viewModel::onClaveChange,
-            label = { Text("Contraseña *") },
-            singleLine = true,
-            visualTransformation =
-                if (mostrarClave) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            trailingIcon = {
-                TextButton(onClick = { mostrarClave = !mostrarClave }) {
-                    Text(if (mostrarClave) "Ocultar" else "Mostrar")
-                }
-            },
-            isError = errores.clave != null,
-            supportingText = {
-                Text(
-                    errores.clave
-                        ?: "Mínimo 15 caracteres, o al menos 8 que incluyan un número y una letra minúscula."
-                )
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // Confirmar contraseña
-        OutlinedTextField(
-            value = estado.confirmarClave,
-            onValueChange = viewModel::onConfirmarClaveChange,
-            label = { Text("Confirmar contraseña *") },
-            singleLine = true,
-            visualTransformation =
-                if (mostrarConfirmacion) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            trailingIcon = {
-                TextButton(onClick = { mostrarConfirmacion = !mostrarConfirmacion }) {
-                    Text(if (mostrarConfirmacion) "Ocultar" else "Mostrar")
-                }
-            },
-            isError = errores.confirmarClave != null,
-            supportingText = { errores.confirmarClave?.let { Text(it) } },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // Nombre de usuario
-        OutlinedTextField(
-            value = estado.username,
-            onValueChange = viewModel::onUsernameChange,
-            label = { Text("Nombre de usuario *") },
-            singleLine = true,
-            isError = errores.username != null,
-            supportingText = {
-                Text(
-                    errores.username
-                        ?: "Solo letras, números y guiones simples; no puede empezar ni terminar con guion."
-                )
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // País / Región (Chile por defecto)
-        ExposedDropdownMenuBox(
-            expanded = paisExpandido,
-            onExpandedChange = { paisExpandido = it }
-        ) {
-            OutlinedTextField(
-                value = estado.pais,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("País / Región *") },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = paisExpandido) },
-                supportingText = {
-                    Text("Por requisitos de cumplimiento, necesitamos recopilar tu país para enviarte novedades y anuncios ocasionales.")
-                },
-                modifier = Modifier
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                    .fillMaxWidth()
+        Column {
+            Text(
+                text = "Crea tu\ncuenta",
+                fontSize = 38.sp,
+                lineHeight = 42.sp,
+                fontWeight = FontWeight.Bold,
+                color = paleta.texto,
+                modifier = Modifier.semantics { heading() }
             )
-            ExposedDropdownMenu(
-                expanded = paisExpandido,
-                onDismissRequest = { paisExpandido = false }
-            ) {
-                PAISES.forEach { pais ->
-                    DropdownMenuItem(
-                        text = { Text(pais) },
-                        onClick = {
-                            viewModel.onPaisChange(pais)
-                            paisExpandido = false
-                        }
+            Text(
+                text = "Regístrate para ingresar a tu turno",
+                fontSize = 17.sp,
+                color = paleta.textoSecundario,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+        }
+
+        CampoGuardian(
+            rotulo = "Usuario",
+            valor = estado.username,
+            onCambio = viewModel::onUsernameChange,
+            icono = Icons.Outlined.PersonOutline,
+            placeholder = "guardia-sur",
+            error = errores.username,
+            ayuda = "Letras, números y guiones simples.",
+            teclado = KeyboardOptions(imeAction = ImeAction.Next),
+            modifier = Modifier.padding(top = 8.dp)
+        )
+
+        CampoGuardian(
+            rotulo = "Contraseña",
+            valor = estado.clave,
+            onCambio = viewModel::onClaveChange,
+            icono = Icons.Outlined.Lock,
+            error = errores.clave,
+            ayuda = "Mínimo ${RegistroCuentaViewModel.LARGO_MINIMO_CLAVE} caracteres.",
+            transformacion = if (mostrarClave) VisualTransformation.None else PasswordVisualTransformation(),
+            teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+            final = {
+                IconButton(onClick = { mostrarClave = !mostrarClave }) {
+                    Icon(
+                        if (mostrarClave) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = if (mostrarClave) "Ocultar contraseña" else "Mostrar contraseña",
+                        tint = paleta.textoSecundario
                     )
                 }
             }
-        }
+        )
 
-        // Preferencias de correo
-        Text("Preferencias de correo", style = MaterialTheme.typography.titleSmall)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(
-                checked = estado.recibirNovedades,
-                onCheckedChange = viewModel::onNovedadesChange
-            )
-            Text("Recibir novedades y anuncios del producto de forma ocasional")
-        }
+        CampoGuardian(
+            rotulo = "Confirmar contraseña",
+            valor = estado.confirmarClave,
+            onCambio = viewModel::onConfirmarClaveChange,
+            icono = Icons.Outlined.Lock,
+            error = errores.confirmarClave,
+            transformacion = if (mostrarConfirmacion) VisualTransformation.None else PasswordVisualTransformation(),
+            teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            final = {
+                IconButton(onClick = { mostrarConfirmacion = !mostrarConfirmacion }) {
+                    Icon(
+                        if (mostrarConfirmacion) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = if (mostrarConfirmacion) "Ocultar confirmación" else "Mostrar confirmación",
+                        tint = paleta.textoSecundario
+                    )
+                }
+            }
+        )
 
-        Button(
+        BotonPrincipal(
+            texto = if (guardando) "Creando cuenta..." else "Crear cuenta",
             onClick = {
                 viewModel.registrar {
                     // Avisa al login que la cuenta se creó y vuelve a él
@@ -196,16 +158,32 @@ fun RegistroCuentaScreen(
                 }
             },
             enabled = !guardando,
+            iconoFinal = Icons.AutoMirrored.Filled.ArrowForward,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+        )
+        Text(
+            text = "Las cuentas nuevas ingresan con el perfil Operador",
+            color = paleta.textoSecundario,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(if (guardando) "Creando cuenta..." else "Crear cuenta")
-        }
+        )
 
-        TextButton(
-            onClick = { navController.popBackStack() },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("¿Ya tienes cuenta? Inicia sesión")
-        }
+        Text(
+            text = buildAnnotatedString {
+                withStyle(SpanStyle(color = paleta.textoSecundario)) { append("¿Ya tienes cuenta? ") }
+                withStyle(SpanStyle(color = paleta.azulClaro, fontWeight = FontWeight.SemiBold)) {
+                    append("Inicia sesión")
+                }
+            },
+            fontSize = 16.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button) { navController.popBackStack() }
+                .padding(vertical = 12.dp)
+        )
     }
 }

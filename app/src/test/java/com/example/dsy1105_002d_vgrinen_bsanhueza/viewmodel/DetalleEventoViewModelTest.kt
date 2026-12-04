@@ -118,6 +118,54 @@ class DetalleEventoViewModelTest : StringSpec({
         coVerify(exactly = 0) { repo.cambiarEstado(any(), any()) }
     }
 
+    "confirmar la alerta la pasa a En atención y registra el envío a Central" {
+        val repo = repoConEvento()
+        val descripcion = "Confirmó la alerta y la envió a Central"
+        val accion = accionDePrueba(2, OPERADOR_DE_PRUEBA, descripcion, "2026-11-09T10:51:00")
+        coEvery { repo.cambiarEstado("EV-0001", EstadoAtencion.EN_ATENCION) } returns
+            pendiente.copy(estado = EstadoAtencion.EN_ATENCION)
+        coEvery { repo.registrarAccion("EV-0001", OPERADOR_DE_PRUEBA, descripcion) } returns accion
+        val viewModel = DetalleEventoViewModel(repo)
+        viewModel.cargar("EV-0001")
+
+        viewModel.confirmarAlerta(OPERADOR_DE_PRUEBA)
+
+        val evento = (viewModel.estado.value as UiState.Exito).datos
+        evento.estado shouldBe EstadoAtencion.EN_ATENCION
+        evento.acciones.last() shouldBe accion
+    }
+
+    "una alerta ya en atención se confirma sin volver a cambiar el estado" {
+        val repo = mockk<EventoRepository>()
+        coEvery { repo.obtenerEvento("EV-0001") } returns pendiente.copy(estado = EstadoAtencion.EN_ATENCION)
+        val descripcion = "Confirmó la alerta y la envió a Central"
+        coEvery { repo.registrarAccion("EV-0001", OPERADOR_DE_PRUEBA, descripcion) } returns
+            accionDePrueba(2, OPERADOR_DE_PRUEBA, descripcion, "2026-11-09T10:52:00")
+        val viewModel = DetalleEventoViewModel(repo)
+        viewModel.cargar("EV-0001")
+
+        viewModel.confirmarAlerta(OPERADOR_DE_PRUEBA)
+
+        coVerify(exactly = 0) { repo.cambiarEstado(any(), any()) }
+        coVerify(exactly = 1) { repo.registrarAccion("EV-0001", OPERADOR_DE_PRUEBA, descripcion) }
+    }
+
+    "falsa alarma cierra el evento y lo deja anotado en el historial" {
+        val repo = repoConEvento()
+        val accion = accionDePrueba(2, OPERADOR_DE_PRUEBA, DESCRIPCION_FALSA_ALARMA, "2026-11-09T10:53:00")
+        coEvery { repo.cambiarEstado("EV-0001", EstadoAtencion.ATENDIDA) } returns
+            pendiente.copy(estado = EstadoAtencion.ATENDIDA)
+        coEvery { repo.registrarAccion("EV-0001", OPERADOR_DE_PRUEBA, DESCRIPCION_FALSA_ALARMA) } returns accion
+        val viewModel = DetalleEventoViewModel(repo)
+        viewModel.cargar("EV-0001")
+
+        viewModel.falsaAlarma(OPERADOR_DE_PRUEBA)
+
+        val evento = (viewModel.estado.value as UiState.Exito).datos
+        evento.estado shouldBe EstadoAtencion.ATENDIDA
+        evento.acciones.last().descripcion shouldBe DESCRIPCION_FALSA_ALARMA
+    }
+
     "si falla el cambio de estado el evento no cambia y se avisa el error" {
         val repo = repoConEvento()
         coEvery { repo.cambiarEstado(any(), any()) } throws IOException("sin red")
@@ -145,6 +193,8 @@ class DetalleEventoViewModelTest : StringSpec({
         viewModel.tomarEvento(OPERADOR_DE_PRUEBA)
         viewModel.escalar(OPERADOR_DE_PRUEBA)
         viewModel.marcarAtendido(OPERADOR_DE_PRUEBA)
+        viewModel.confirmarAlerta(OPERADOR_DE_PRUEBA)
+        viewModel.falsaAlarma(OPERADOR_DE_PRUEBA)
 
         coVerify(exactly = 0) { repo.cambiarEstado(any(), any()) }
         coVerify(exactly = 0) { repo.registrarAccion(any(), any(), any()) }

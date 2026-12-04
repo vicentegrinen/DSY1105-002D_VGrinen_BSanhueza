@@ -6,12 +6,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,10 +35,19 @@ import com.example.dsy1105_002d_vgrinen_bsanhueza.repository.EventoRepository
 import com.example.dsy1105_002d_vgrinen_bsanhueza.repository.UsuarioPruebaRepository
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.BarraInferiorGuardian
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.PestanaGuardian
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.AlertasScreen
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.BienvenidaScreen
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.CambiarClaveScreen
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.CamarasScreen
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.DetalleCamaraScreen
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.DetalleEventoScreen
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.EventosScreen
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.HerramientasScreen
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.InformacionScreen
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.alertasActivas
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.datosDe
+import com.example.dsy1105_002d_vgrinen_bsanhueza.model.EstadoAtencion
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.InicioScreen
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.ListadoOfflineScreen
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.LoginScreen
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.PanelScreen
@@ -43,7 +56,9 @@ import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.PerfilGuardianScree
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.PerfilScreen
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.RegistroCuentaScreen
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.RegistroIntegralScreen
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.ReportarIncidenciaScreen
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.ResumenScreen
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.TemaInformacion
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.screens.UsuariosScreen
 import com.example.dsy1105_002d_vgrinen_bsanhueza.viewmodel.CamarasViewModel
 import com.example.dsy1105_002d_vgrinen_bsanhueza.viewmodel.CamarasViewModelFactory
@@ -67,7 +82,9 @@ fun AppNavigation(
     cuentaRepository: CuentaRepository,
     eventoRepository: EventoRepository,
     camaraRepository: CamaraRepository,
-    usuarioPruebaRepository: UsuarioPruebaRepository
+    usuarioPruebaRepository: UsuarioPruebaRepository,
+    modoOscuro: Boolean = true,
+    onModoOscuro: (Boolean) -> Unit = {}
 ) {
     val navController = rememberNavController()
 
@@ -80,13 +97,23 @@ fun AppNavigation(
     // Modo Guardián: al vivir aquí conservan los últimos datos cargados al cambiar de pestaña
     val panelViewModel: PanelViewModel =
         viewModel(factory = PanelViewModelFactory(eventoRepository))
-    val eventosViewModel: EventosViewModel =
-        viewModel(factory = EventosViewModelFactory(eventoRepository))
+    // Lista completa de eventos (sin filtro del ViewModel): la usan Inicio, Eventos y Alertas,
+    // que filtran en pantalla, y el contador de la pestaña Alertas
+    val eventosSinFiltroViewModel: EventosViewModel =
+        viewModel(key = "eventos_sin_filtro", factory = EventosViewModelFactory(eventoRepository))
     val camarasViewModel: CamarasViewModel =
         viewModel(factory = CamarasViewModelFactory(camaraRepository))
     val usuariosViewModel: UsuariosViewModel =
         viewModel(factory = UsuariosViewModelFactory(usuarioPruebaRepository))
 
+    val sesionActual by loginViewModel.estado.collectAsState()
+    LaunchedEffect(sesionActual.rol) {
+        if (sesionActual.rol != null) eventosSinFiltroViewModel.cargar()
+    }
+    val eventosActuales by eventosSinFiltroViewModel.estado.collectAsState()
+    val insigniaAlertas = datosDe(eventosActuales)?.let { alertasActivas(it).size } ?: 0
+
+    CompositionLocalProvider(LocalInsigniaAlertas provides insigniaAlertas) {
     NavHost(
         navController = navController,
         startDestination = "login"
@@ -107,14 +134,7 @@ fun AppNavigation(
         composable("crear_cuenta") {
             RegistroCuentaScreen(
                 navController = navController,
-                viewModel = registroCuentaViewModel,
-                onSocialExito = { resultado ->
-                    loginViewModel.iniciarSesionSocial(resultado.correo)
-                    navController.navigate(Rutas.inicioPara(loginViewModel.estado.value.rol)) {
-                        // Quita login y registro de la pila
-                        popUpTo("login") { inclusive = true }
-                    }
-                }
+                viewModel = registroCuentaViewModel
             )
         }
         // Pantalla anterior al Panel de Modo Guardián: se conserva, pero el login ya no navega a ella
@@ -163,29 +183,37 @@ fun AppNavigation(
         ) {
             PantallaConBarra(Seccion.EVENTOS, navController, loginViewModel) {
                 EventosScreen(
-                    viewModel = eventosViewModel,
+                    viewModel = eventosSinFiltroViewModel,
                     onAbrirEvento = { id -> navController.navigate(Rutas.detalleEvento(id)) }
                 )
             }
         }
-        composable(
-            Rutas.DETALLE_EVENTO,
-            enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None }
-        ) { entry ->
-            val eventoId = entry.arguments?.getString(Rutas.ARG_EVENTO_ID).orEmpty()
-            // Este ViewModel vive solo mientras el detalle está abierto
-            val detalleViewModel: DetalleEventoViewModel =
-                viewModel(factory = DetalleEventoViewModelFactory(eventoRepository))
-            PantallaConBarra(Seccion.EVENTOS, navController, loginViewModel) { sesion ->
-                DetalleEventoScreen(
-                    viewModel = detalleViewModel,
-                    eventoId = eventoId,
-                    usuario = sesion.correo.trim(),
-                    // Solo el Operador registra acciones; el Supervisor ve el evento en modo seguimiento
-                    puedeRegistrarAcciones = sesion.rol?.puedeRegistrarAcciones == true,
-                    onVolver = { navController.popBackStack() }
-                )
+        // Detalle de un evento: se llega desde Eventos/Panel/Inicio o desde Alertas.
+        // Cada ruta marca su propia pestaña en la barra inferior.
+        listOf(
+            Rutas.DETALLE_EVENTO to Seccion.EVENTOS,
+            Rutas.DETALLE_ALERTA to Seccion.ALERTAS
+        ).forEach { (ruta, seccion) ->
+            composable(
+                ruta,
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None }
+            ) { entry ->
+                val eventoId = entry.arguments?.getString(Rutas.ARG_EVENTO_ID).orEmpty()
+                // Este ViewModel vive solo mientras el detalle está abierto
+                val detalleViewModel: DetalleEventoViewModel =
+                    viewModel(factory = DetalleEventoViewModelFactory(eventoRepository))
+                PantallaConBarra(seccion, navController, loginViewModel) { sesion ->
+                    DetalleEventoScreen(
+                        viewModel = detalleViewModel,
+                        eventoId = eventoId,
+                        usuario = sesion.correo.trim(),
+                        // Solo el Operador registra acciones; el Supervisor ve el evento en modo seguimiento
+                        puedeRegistrarAcciones = sesion.rol?.puedeRegistrarAcciones == true,
+                        onVolver = { navController.popBackStack() },
+                        onReportarIncidencia = { navController.navigate(Rutas.REPORTAR_INCIDENCIA) }
+                    )
+                }
             }
         }
         composable(
@@ -194,7 +222,69 @@ fun AppNavigation(
             exitTransition = { ExitTransition.None }
         ) {
             PantallaConBarra(Seccion.CAMARAS, navController, loginViewModel) {
-                CamarasScreen(viewModel = camarasViewModel)
+                CamarasScreen(
+                    viewModel = camarasViewModel,
+                    onAbrirCamara = { id -> navController.navigate(Rutas.detalleCamara(id)) }
+                )
+            }
+        }
+        // Detalle de una cámara: vista simulada, controles y estado del dispositivo
+        composable(
+            Rutas.DETALLE_CAMARA,
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None }
+        ) { entry ->
+            val camaraId = entry.arguments?.getString(Rutas.ARG_CAMARA_ID).orEmpty()
+            PantallaConBarra(Seccion.CAMARAS, navController, loginViewModel) {
+                DetalleCamaraScreen(
+                    viewModel = camarasViewModel,
+                    camaraId = camaraId,
+                    onVolver = { navController.popBackStack() }
+                )
+            }
+        }
+        // Inicio del Operador (mockup "Inicio"): resumen del turno
+        composable(
+            Rutas.INICIO,
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None }
+        ) {
+            PantallaConBarra(Seccion.INICIO, navController, loginViewModel) { sesion ->
+                InicioScreen(
+                    camarasViewModel = camarasViewModel,
+                    eventosViewModel = eventosSinFiltroViewModel,
+                    usuario = sesion.correo.trim(),
+                    onAbrirCamara = { id -> navController.navigate(Rutas.detalleCamara(id)) },
+                    onVerCamaras = { irAPestana(navController, Rutas.CAMARAS, sesion) },
+                    onAbrirEvento = { id -> navController.navigate(Rutas.detalleEvento(id)) },
+                    onVerEventos = { irAPestana(navController, Rutas.EVENTOS, sesion) },
+                    onVerAlertas = { irAPestana(navController, Rutas.ALERTAS, sesion) },
+                    onReportarIncidencia = { navController.navigate(Rutas.REPORTAR_INCIDENCIA) }
+                )
+            }
+        }
+        // Alertas activas (mockup "Alertas")
+        composable(
+            Rutas.ALERTAS,
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None }
+        ) {
+            PantallaConBarra(Seccion.ALERTAS, navController, loginViewModel) {
+                AlertasScreen(
+                    viewModel = eventosSinFiltroViewModel,
+                    onAbrirAlerta = { id -> navController.navigate(Rutas.detalleAlerta(id)) },
+                    onReportarIncidencia = { navController.navigate(Rutas.REPORTAR_INCIDENCIA) }
+                )
+            }
+        }
+        // Formulario simulado de incidencias (se abre desde Inicio y Alertas)
+        composable(
+            Rutas.REPORTAR_INCIDENCIA,
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None }
+        ) {
+            PantallaConBarra(Seccion.ALERTAS, navController, loginViewModel) {
+                ReportarIncidenciaScreen(onVolver = { navController.popBackStack() })
             }
         }
         // Administración de usuarios de prueba: solo la ve el rol Admin
@@ -216,26 +306,76 @@ fun AppNavigation(
             exitTransition = { ExitTransition.None }
         ) {
             PantallaConBarra(Seccion.PERFIL, navController, loginViewModel) { sesion ->
+                // Datos del resumen del perfil: cámaras asignadas y alertas resueltas
+                LaunchedEffect(Unit) { camarasViewModel.cargar() }
+                val camaras by camarasViewModel.estado.collectAsState()
+                val hoy = java.time.LocalDate.now().toString()
                 PerfilGuardianScreen(
                     correo = sesion.correo.trim(),
                     rol = sesion.rol,
                     onAbrirModulo = { ruta -> navController.navigate(ruta) },
                     // Al quedar sin sesión, PantallaConBarra vuelve al login
-                    onCerrarSesion = { loginViewModel.cerrarSesion() }
+                    onCerrarSesion = { loginViewModel.cerrarSesion() },
+                    onAbrirPestana = { ruta -> irAPestana(navController, ruta, sesion) },
+                    modoOscuro = modoOscuro,
+                    onModoOscuro = onModoOscuro,
+                    camarasAsignadas = datosDe(camaras)?.size,
+                    alertasResueltas = datosDe(eventosActuales)?.count {
+                        it.estado == EstadoAtencion.ATENDIDA && it.fechaHora.startsWith(hoy)
+                    }
                 )
             }
         }
+        // Perfil > Seguridad y Perfil > App (pantallas simuladas)
+        // Perfil > engranaje: herramientas de prueba y módulos de las guías
+        composable(
+            Rutas.HERRAMIENTAS,
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None }
+        ) {
+            PantallaConBarra(Seccion.PERFIL, navController, loginViewModel) {
+                HerramientasScreen(
+                    onAbrirModulo = { ruta -> navController.navigate(ruta) },
+                    onVolver = { navController.popBackStack() }
+                )
+            }
+        }
+        composable(
+            Rutas.CAMBIAR_CLAVE,
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None }
+        ) {
+            PantallaConBarra(Seccion.PERFIL, navController, loginViewModel) {
+                CambiarClaveScreen(onVolver = { navController.popBackStack() })
+            }
+        }
+        composable(
+            Rutas.INFORMACION,
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None }
+        ) { entry ->
+            val tema = TemaInformacion.desde(entry.arguments?.getString(Rutas.ARG_TEMA))
+            PantallaConBarra(Seccion.PERFIL, navController, loginViewModel) {
+                InformacionScreen(tema = tema, onVolver = { navController.popBackStack() })
+            }
+        }
+    }
     }
 }
 
 // Pestaña de la barra inferior que corresponde a cada sección
-private fun pestanaDe(seccion: Seccion): PestanaGuardian = when (seccion) {
-    Seccion.PANEL -> PestanaGuardian(Rutas.PANEL, "Panel", Icons.Filled.Dashboard)
-    Seccion.EVENTOS -> PestanaGuardian(Rutas.EVENTOS, "Eventos", Icons.Filled.NotificationsActive)
-    Seccion.CAMARAS -> PestanaGuardian(Rutas.CAMARAS, "Cámaras", Icons.Filled.Videocam)
-    Seccion.USUARIOS -> PestanaGuardian(Rutas.USUARIOS, "Usuarios", Icons.Filled.Group)
-    Seccion.PERFIL -> PestanaGuardian(Rutas.MI_PERFIL, "Perfil", Icons.Filled.Person)
+private fun pestanaDe(seccion: Seccion, insigniaAlertas: Int): PestanaGuardian = when (seccion) {
+    Seccion.INICIO -> PestanaGuardian(Rutas.INICIO, "Inicio", Icons.Outlined.Home)
+    Seccion.PANEL -> PestanaGuardian(Rutas.PANEL, "Panel", Icons.Outlined.Dashboard)
+    Seccion.CAMARAS -> PestanaGuardian(Rutas.CAMARAS, "Cámaras", Icons.Outlined.Videocam)
+    Seccion.EVENTOS -> PestanaGuardian(Rutas.EVENTOS, "Eventos", Icons.AutoMirrored.Outlined.FormatListBulleted)
+    Seccion.ALERTAS -> PestanaGuardian(Rutas.ALERTAS, "Alertas", Icons.Outlined.NotificationsNone, insigniaAlertas)
+    Seccion.USUARIOS -> PestanaGuardian(Rutas.USUARIOS, "Usuarios", Icons.Outlined.Group)
+    Seccion.PERFIL -> PestanaGuardian(Rutas.MI_PERFIL, "Perfil", Icons.Outlined.Person)
 }
+
+// Número de alertas activas que muestra la pestaña Alertas
+private val LocalInsigniaAlertas = compositionLocalOf { 0 }
 
 // Envuelve una pantalla de Modo Guardián: contenido arriba y barra inferior abajo.
 // La barra muestra solo las secciones del rol de la sesión; "seccion" es la que se marca activa.
@@ -278,15 +418,18 @@ private fun PantallaConBarra(
             contenido(sesion)
         }
         BarraInferiorGuardian(
-            pestanas = secciones.map { pestanaDe(it) },
+            pestanas = secciones.map { pestanaDe(it, LocalInsigniaAlertas.current) },
             rutaSeleccionada = Rutas.de(seccion),
-            onSeleccionar = { ruta ->
-                navController.navigate(ruta) {
-                    // La pantalla de inicio del rol queda como base: "atrás" vuelve a ella
-                    popUpTo(inicio)
-                    launchSingleTop = true
-                }
-            }
+            onSeleccionar = { ruta -> irAPestana(navController, ruta, sesion) }
         )
+    }
+}
+
+// Cambia de pestaña como lo hace la barra inferior. La pantalla de inicio del rol
+// queda como base: "atrás" vuelve a ella. También la usan los accesos "Ver todas".
+private fun irAPestana(navController: NavHostController, ruta: String, sesion: LoginUiState) {
+    navController.navigate(ruta) {
+        popUpTo(Rutas.inicioPara(sesion.rol))
+        launchSingleTop = true
     }
 }

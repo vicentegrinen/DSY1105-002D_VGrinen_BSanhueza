@@ -4,104 +4,77 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.dsy1105_002d_vgrinen_bsanhueza.model.Camara
 import com.example.dsy1105_002d_vgrinen_bsanhueza.model.UiState
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.BannerAviso
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.BarraSuperiorGuardian
 import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.EstadoGuardian
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.EtiquetaColor
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.TarjetaGuardian
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.TextoSecundarioTarjeta
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.theme.BajaFondo
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.theme.BajaTexto
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.theme.CriticaFondo
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.theme.CriticaTexto
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.TarjetaCamaraMockup
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.ZONA_TURNO
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.components.rememberHoraActual
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.theme.paleta
 import com.example.dsy1105_002d_vgrinen_bsanhueza.viewmodel.CamarasViewModel
 
-// Pantalla 5 del diseño: cámaras simuladas y aviso "Sin conexión" con Reintentar.
+// Pestaña "Cámaras": todas las cámaras asignadas con la tarjeta del mockup (REC/OFFLINE,
+// reloj y estado). Cada tarjeta abre la vista en vivo.
 @Composable
-fun CamarasScreen(viewModel: CamarasViewModel) {
+fun CamarasScreen(
+    viewModel: CamarasViewModel,
+    onAbrirCamara: (String) -> Unit = {}
+) {
     val estado by viewModel.estado.collectAsState()
 
     LaunchedEffect(Unit) { viewModel.cargar() }
 
-    CamarasContenido(estado = estado, onReintentar = viewModel::cargar)
+    CamarasContenido(estado = estado, onReintentar = viewModel::cargar, onAbrirCamara = onAbrirCamara)
 }
 
 // Sin ViewModel: solo dibuja el estado que recibe (se puede probar con Compose UI Test)
 @Composable
 fun CamarasContenido(
     estado: UiState<List<Camara>>,
-    onReintentar: () -> Unit
+    onReintentar: () -> Unit,
+    onAbrirCamara: (String) -> Unit = {}
 ) {
+    val hora = rememberHoraActual()
+    val lista = datosDe(estado)
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(paleta.fondo)
     ) {
-        BarraSuperiorGuardian(titulo = "Cámaras", subtitulo = "Dispositivos simulados")
+        BarraSuperiorGuardian(
+            titulo = "Cámaras Asignadas",
+            subtitulo = lista?.let { "${it.count { c -> c.enLinea }} de ${it.size} en línea • $ZONA_TURNO" }
+                ?: "Cargando…",
+            puntoSubtitulo = paleta.verde
+        )
 
         EstadoGuardian(estado, onReintentar, Modifier.weight(1f)) { camaras, mensajeError ->
-            LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 if (mensajeError != null) {
-                    item { BannerAviso(mensajeError, onClick = onReintentar) }
+                    item(span = { GridItemSpan(maxLineSpan) }) { BannerAviso(mensajeError, onClick = onReintentar) }
                 }
-                items(camaras, key = { it.id }) { camara -> TarjetaCamara(camara) }
+                items(camaras, key = { it.id }) { camara ->
+                    TarjetaCamaraMockup(camara = camara, hora = hora, onClick = { onAbrirCamara(camara.id) })
+                }
             }
         }
     }
-}
-
-@Composable
-private fun TarjetaCamara(camara: Camara) {
-    TarjetaGuardian {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "${camara.id} · ${camara.nombre}",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp)
-            )
-            // Estado con color y texto
-            if (camara.enLinea) {
-                EtiquetaColor("En línea", BajaFondo, BajaTexto)
-            } else {
-                EtiquetaColor("Sin señal", CriticaFondo, CriticaTexto)
-            }
-        }
-        TextoSecundarioTarjeta(detalleDe(camara), modifier = Modifier.padding(top = 2.dp))
-    }
-}
-
-private fun detalleDe(camara: Camara): String = when {
-    !camara.enLinea -> "Última señal: ${camara.horaUltimaSenal ?: "sin registro"}"
-    camara.alertasPendientes == 1 -> "1 alerta pendiente"
-    camara.alertasPendientes > 1 -> "${camara.alertasPendientes} alertas pendientes"
-    else -> "Monitoreo activo"
 }

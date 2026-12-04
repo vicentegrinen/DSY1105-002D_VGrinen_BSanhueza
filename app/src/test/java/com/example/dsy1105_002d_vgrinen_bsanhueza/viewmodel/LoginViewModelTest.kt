@@ -41,7 +41,7 @@ class LoginViewModelTest : StringSpec({
 
     "un correo sin formato válido muestra el error del campo" {
         val viewModel = LoginViewModel(mockk())
-        viewModel.onCorreoChange("operador-sin-arroba")
+        viewModel.onCorreoChange("operador@sin-dominio")
         viewModel.onClaveChange("123456")
 
         viewModel.iniciarSesion { }
@@ -53,7 +53,7 @@ class LoginViewModelTest : StringSpec({
 
     "al corregir el correo desaparece su error" {
         val viewModel = LoginViewModel(mockk())
-        viewModel.onCorreoChange("operador-sin-arroba")
+        viewModel.onCorreoChange("operador@sin-dominio")
         viewModel.onClaveChange("123456")
         viewModel.iniciarSesion { }
 
@@ -74,7 +74,7 @@ class LoginViewModelTest : StringSpec({
 
         viewModel.iniciarSesion { ingreso = true }
 
-        viewModel.estado.value.errores.general shouldBe "Correo o contraseña incorrectos"
+        viewModel.estado.value.errores.general shouldBe "Usuario o contraseña incorrectos"
         viewModel.estado.value.rol shouldBe null
         ingreso shouldBe false
     }
@@ -136,6 +136,32 @@ class LoginViewModelTest : StringSpec({
         viewModel.iniciarSesion { }
 
         viewModel.estado.value.rol shouldBe Rol.OPERADOR
+    }
+
+    "una cuenta creada en la app ingresa con su nombre de usuario" {
+        val cuentaRepo = mockk<CuentaRepository>()
+        coEvery { cuentaRepo.autenticar("guardia-sur", "clave1") } returns mockk<CuentaEntity>()
+        val viewModel = LoginViewModel(cuentaRepo)
+        viewModel.onCorreoChange("guardia-sur")
+        viewModel.onClaveChange("clave1")
+
+        viewModel.iniciarSesion { }
+
+        viewModel.estado.value.errores.correo shouldBe null
+        viewModel.estado.value.rol shouldBe Rol.OPERADOR
+    }
+
+    "con Recordarme el usuario se conserva al cerrar sesión" {
+        val viewModel = LoginViewModel(mockk())
+        viewModel.onCorreoChange("operador@guardian.test")
+        viewModel.onClaveChange("123456")
+        viewModel.onRecordarmeChange(true)
+        viewModel.iniciarSesion { }
+
+        viewModel.cerrarSesion()
+
+        viewModel.estado.value.correo shouldBe "operador@guardian.test"
+        viewModel.estado.value.rol shouldBe null
     }
 
     "al ingresar la contraseña se borra del estado" {

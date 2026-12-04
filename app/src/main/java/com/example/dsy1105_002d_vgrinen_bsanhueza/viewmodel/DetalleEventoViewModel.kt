@@ -14,6 +14,9 @@ import kotlinx.coroutines.launch
 
 // Detalle de un evento: datos, nota de atención, acciones e historial.
 // Cada acción deja registro de quién la hizo; "usuario" es el correo de la sesión actual.
+// Texto con que queda registrada una falsa alarma (el historial lo usa para mostrarla)
+const val DESCRIPCION_FALSA_ALARMA = "Marcó como falsa alarma"
+
 class DetalleEventoViewModel(
     private val repo: EventoRepository
 ) : ViewModel() {
@@ -86,6 +89,22 @@ class DetalleEventoViewModel(
         val descripcion =
             if (nota.isEmpty()) "Marcó como atendido" else "Marcó como atendido: $nota"
         ejecutar(evento, usuario, EstadoAtencion.ATENDIDA, descripcion, limpiarNota = true)
+    }
+
+    // "Confirmar Alerta - Enviar a Central" (mockup): la alerta queda en atención
+    // y se registra que se envió a Central. Si ya estaba en atención, solo se registra.
+    fun confirmarAlerta(usuario: String) {
+        val evento = eventoActual() ?: return
+        if (evento.estado == EstadoAtencion.ATENDIDA) return
+        val nuevo = if (evento.estado == EstadoAtencion.PENDIENTE) EstadoAtencion.EN_ATENCION else null
+        ejecutar(evento, usuario, nuevo, "Confirmó la alerta y la envió a Central")
+    }
+
+    // "Falsa Alarma" (mockup): cierra el evento dejando constancia de que fue falsa alarma
+    fun falsaAlarma(usuario: String) {
+        val evento = eventoActual() ?: return
+        if (evento.estado == EstadoAtencion.ATENDIDA) return
+        ejecutar(evento, usuario, EstadoAtencion.ATENDIDA, DESCRIPCION_FALSA_ALARMA, limpiarNota = true)
     }
 
     private fun eventoActual(): Evento? = (_estado.value as? UiState.Exito)?.datos
