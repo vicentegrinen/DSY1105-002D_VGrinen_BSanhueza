@@ -16,30 +16,32 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
-// Guía 15: pruebas de interfaz del detalle del evento (Compose UI Test + JUnit4),
-// centradas en el botón "Marcar como atendido".
+// Guía 15: pruebas de interfaz de la pantalla "Alerta Crítica" (Compose UI Test + JUnit4),
+// centradas en las acciones requeridas del mockup.
 class DetalleEventoContenidoTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    private val confirmar = "Confirmar Alerta - Enviar a Central"
 
     private fun mostrar(
         evento: Evento,
         enviando: Boolean = false,
         errorAccion: String? = null,
         puedeRegistrarAcciones: Boolean = true,
+        onConfirmar: () -> Unit = {},
+        onFalsaAlarma: () -> Unit = {},
         onMarcarAtendido: () -> Unit = {}
     ) {
         composeRule.setContent {
-            DSY1105002D_VGrinen_BSanhuezaTheme(darkTheme = false) {
+            DSY1105002D_VGrinen_BSanhuezaTheme {
                 DetalleEventoContenido(
                     estado = UiState.Exito(evento),
-                    nota = "",
                     enviando = enviando,
                     errorAccion = errorAccion,
-                    onNotaChange = {},
-                    onTomar = {},
-                    onEscalar = {},
+                    onConfirmar = onConfirmar,
+                    onFalsaAlarma = onFalsaAlarma,
                     onMarcarAtendido = onMarcarAtendido,
                     onDescartarError = {},
                     onReintentar = {},
@@ -51,11 +53,12 @@ class DetalleEventoContenidoTest {
     }
 
     @Test
-    fun elBotonMarcarComoAtendidoSeVeYAvisaAlTocarlo() {
+    fun unaAlertaPendienteSeConfirmaYSeEnviaACentral() {
         var veces = 0
-        mostrar(eventoDePruebaUi(), onMarcarAtendido = { veces++ })
+        mostrar(eventoDePruebaUi(), onConfirmar = { veces++ })
 
-        composeRule.onNodeWithText("Marcar como atendido")
+        composeRule.onNodeWithText("Alerta Crítica").assertIsDisplayed()
+        composeRule.onNodeWithText(confirmar)
             .performScrollTo()
             .assertIsDisplayed()
             .assertIsEnabled()
@@ -65,31 +68,49 @@ class DetalleEventoContenidoTest {
     }
 
     @Test
-    fun enUnEventoYaAtendidoElBotonQuedaDeshabilitado() {
+    fun falsaAlarmaAvisaAlTocarla() {
+        var veces = 0
+        mostrar(eventoDePruebaUi(), onFalsaAlarma = { veces++ })
+
+        composeRule.onNodeWithText("Falsa Alarma").performScrollTo().performClick()
+
+        assertEquals(1, veces)
+    }
+
+    @Test
+    fun unaAlertaEnAtencionSeMarcaComoAtendida() {
+        var veces = 0
+        mostrar(eventoDePruebaUi(estado = EstadoAtencion.EN_ATENCION), onMarcarAtendido = { veces++ })
+
+        composeRule.onNodeWithText(confirmar).assertDoesNotExist()
+        composeRule.onNodeWithText("Marcar como atendido").performScrollTo().assertIsEnabled().performClick()
+
+        assertEquals(1, veces)
+    }
+
+    @Test
+    fun enUnEventoYaAtendidoLasAccionesQuedanDeshabilitadas() {
         mostrar(eventoDePruebaUi(estado = EstadoAtencion.ATENDIDA))
 
-        composeRule.onNodeWithText("Estado: Atendida").assertIsDisplayed()
-        composeRule.onNodeWithText("Marcar como atendido")
-            .performScrollTo()
-            .assertIsNotEnabled()
+        composeRule.onNodeWithText(confirmar).performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("Falsa Alarma").performScrollTo().assertIsNotEnabled()
     }
 
     @Test
-    fun mientrasSeEnviaUnaAccionElBotonQuedaDeshabilitado() {
+    fun mientrasSeEnviaUnaAccionLosBotonesQuedanDeshabilitados() {
         mostrar(eventoDePruebaUi(), enviando = true)
 
-        composeRule.onNodeWithText("Marcar como atendido")
-            .performScrollTo()
-            .assertIsNotEnabled()
+        composeRule.onNodeWithText(confirmar).performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("Falsa Alarma").performScrollTo().assertIsNotEnabled()
     }
 
     @Test
-    fun elRolDeSeguimientoNoVeElBoton() {
+    fun elRolDeSeguimientoNoVeLasAcciones() {
         mostrar(eventoDePruebaUi(), puedeRegistrarAcciones = false)
 
-        composeRule.onNodeWithText("Marcar como atendido").assertDoesNotExist()
-        composeRule.onNodeWithText("Tomar evento").assertDoesNotExist()
-        composeRule.onNodeWithText("Historial de acciones").assertIsDisplayed()
+        composeRule.onNodeWithText(confirmar).assertDoesNotExist()
+        composeRule.onNodeWithText("Falsa Alarma").assertDoesNotExist()
+        composeRule.onNodeWithText("HISTORIAL DE ACCIONES").performScrollTo().assertIsDisplayed()
     }
 
     @Test

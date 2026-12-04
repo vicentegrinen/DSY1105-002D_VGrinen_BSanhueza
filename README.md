@@ -17,20 +17,24 @@ El rol con que se inicia sesión define las pestañas de la barra inferior y lo 
 | Rol           | Pestañas                          | Pantalla de inicio | Sobre un evento                                   |
 |---------------|-----------------------------------|--------------------|---------------------------------------------------|
 | Administrador | Usuarios, Perfil                  | Usuarios           | No ve eventos                                     |
-| Supervisor    | Panel, Eventos, Cámaras, Perfil   | Panel              | Seguimiento: ve el evento y su historial          |
-| Operador      | Eventos, Cámaras, Perfil          | Eventos            | Tomar, Escalar y Marcar como atendido             |
+| Supervisor    | Panel, Cámaras, Eventos, Alertas, Perfil | Panel       | Seguimiento: ve el evento y su historial          |
+| Operador      | Inicio, Cámaras, Eventos, Alertas, Perfil | Inicio     | Confirmar alerta, Falsa alarma y Marcar como atendido |
 
 Si un rol intenta abrir una sección que no le corresponde, la app lo devuelve a su pantalla de inicio.
 
 ### Pantallas
 
-- **Ingreso:** el login de siempre, con el encabezado de Modo Guardián. Mantiene el ingreso con Google/Apple y "Regístrate".
+La interfaz replica 1 a 1 el mockup INSERCODE (tema oscuro azul marino, misma barra inferior *Inicio · Cámaras · Eventos · Alertas · Perfil*). La comparación pantalla por pantalla, con capturas, está en [docs/comparativa/COMPARATIVA.md](docs/comparativa/COMPARATIVA.md). La paleta vive en `ui/theme/Paleta.kt` y las piezas visuales en `ui/components/`.
+
+- **Ingreso:** "Bienvenido de vuelta" con la marca INSERCODE. Acepta correo (usuarios de prueba) o nombre de usuario (cuentas creadas), con **Recordarme**, **¿Olvidaste tu contraseña?** (aviso simulado), Google/Apple y **Crear cuenta**.
+- **Crear cuenta:** usuario, contraseña y confirmación, con el mismo diseño del ingreso.
+- **Inicio** (Operador): saludo y turno, campana con alertas activas, *Estado General* de las cámaras, *Cámaras Asignadas*, *Eventos en vivo*, *Protocolo Activo* y el botón flotante **Reportar Incidencia**.
 - **Panel operacional** (Supervisor): eventos del día, alertas pendientes, atendidas, tiempo promedio de respuesta y las alertas críticas más recientes.
-- **Eventos y alertas:** lista con filtros *Todos*, *Críticas*, *Pendientes* y *Atendidas*. Cada tarjeta muestra título, cámara, hora, estado y prioridad.
-- **Detalle del evento:** prioridad, estado de atención, cámara, ubicación referencial e historial de acciones (quién, qué y cuándo). El Operador puede *Tomar evento*, *Escalar* y *Marcar como atendido* con una nota.
-- **Cámaras:** estado de cada cámara (en línea o sin señal), última señal y alertas pendientes.
+- **Cámaras:** grilla de cámaras (REC/OFFLINE, reloj en vivo y estado). Cada una abre la **vista en vivo**: visor nocturno simulado, controles *Foto · Parar/Grabar · Hablar · Luz · Full* y *Estado del dispositivo*.
+- **Eventos (Historial):** resumen del turno con progreso, pestañas *Todos · Alertas · Eventos · Accesos*, buscador, filtros *Hoy · Ayer · Cámara 01 · Perímetro · Críticas*, eventos agrupados por hora y **Exportar reporte de turno** (simulado).
+- **Alertas:** las alertas activas (pendientes o en atención), críticas primero. Cada evento abre la pantalla **Alerta Crítica**: tarjeta con lugar, fecha y confianza de la IA, video y mapa simulados, detalles, acciones (*Confirmar Alerta - Enviar a Central*, luego *Marcar como atendido*; *Falsa Alarma*; *Reportar Incidencia con foto*; *Llamar a Central*), protocolo, tiempo de respuesta e historial de acciones. El Supervisor la ve sin acciones.
 - **Usuarios y roles** (Administrador): lista los usuarios de prueba y permite cambiarles el rol. El cambio es simulado: vive en la memoria de la API de prueba y no modifica el rol con que ese usuario inicia sesión.
-- **Perfil:** datos de la sesión, interruptor **Simular sin conexión**, botón **Enviar notificación de prueba**, accesos a los módulos de las guías anteriores y cierre de sesión.
+- **Mi Perfil:** cabecera con avatar y rol, resumen del turno, *Mi cuenta*, *Seguridad* (cambiar contraseña, sesiones e interruptores simulados), *App* (**Modo oscuro** real, ayuda y términos) y **Cerrar Sesión**. El engranaje abre **Herramientas**: *Simular sin conexión*, *Enviar notificación de prueba* y los módulos de las guías anteriores.
 
 Modelo de un evento: id, título, cámara, ubicación referencial, prioridad (crítica, media, baja), fecha y hora, estado de atención (pendiente, en atención, atendida) y registro de acciones.
 
@@ -69,18 +73,18 @@ El botón de Perfil pide el permiso de notificaciones (Android 13 o superior) y 
 ## Funcionalidades
 
 ### Login y roles (base de `main`)
-- **Formulario de login** con campos de correo y contraseña (con opción de mostrar/ocultar la contraseña). Es la primera pantalla de la app.
+- **Formulario de login** con campos de usuario (o correo) y contraseña (con opción de mostrar/ocultar la contraseña). Es la primera pantalla de la app.
 - **Validaciones reactivas** desde el ViewModel, con errores visibles por campo (`isError` y `supportingText`). Al enviar se validan los campos; si un campo ya tiene error, se revalida mientras el usuario escribe.
-- **Verificación de credenciales**: si el formulario es válido, se comprueban contra los usuarios de prueba y contra las cuentas creadas en la app. Si no coinciden, se muestra "Correo o contraseña incorrectos" (sin indicar cuál de los dos falló).
+- **Verificación de credenciales**: si el formulario es válido, se comprueban contra los usuarios de prueba y contra las cuentas creadas en la app. Si no coinciden, se muestra "Usuario o contraseña incorrectos" (sin indicar cuál de los dos falló).
 - **Roles de usuario** (Admin, Supervisor y Operador): el rol define las pestañas y acciones disponibles (ver *Modo Guardián*). Las cuentas creadas desde la app entran como **Operador**.
 - **ViewModel compartido** (`LoginViewModel`) entre el login y las pantallas con sesión, sin pasar argumentos por la ruta. La antigua pantalla de bienvenida (`BienvenidaScreen`) se conserva en el código, pero el flujo ya no pasa por ella: sus accesos a los demás módulos están ahora en la pestaña **Perfil**.
 - **Cierre de sesión** (desde Perfil) que limpia el estado y vuelve al login. La pila se limpia con `popUpTo`, así el botón "atrás" no vuelve al login tras ingresar ni a la app tras cerrar sesión.
 
 ### Crear cuenta (nuevo)
 - Se accede desde el login con el botón **"¿No tienes cuenta? Regístrate"** (ruta `crear_cuenta`).
-- Campos: **correo electrónico**, **contraseña**, **confirmar contraseña**, **nombre de usuario**, **país / región** (selector, Chile por defecto) y **preferencias de correo** (casilla opcional para recibir novedades).
-- Contraseñas con opción de mostrar/ocultar y textos de ayuda bajo los campos de contraseña y usuario.
-- Verifica que el correo y el nombre de usuario **no estén ya registrados**.
+- Pide solo **usuario**, **contraseña** y **confirmación de contraseña** (deben coincidir).
+- Contraseñas con opción de mostrar/ocultar y textos de ayuda bajo los campos.
+- Verifica que el nombre de usuario **no esté ya registrado**.
 - La cuenta se guarda en **ROOM** (tabla `cuentas`); la contraseña **no se guarda en texto plano**, solo su hash SHA-256 con sal.
 - Al terminar vuelve al login con el aviso "Cuenta creada. Ya puedes iniciar sesión.", y la nueva cuenta ya puede ingresar.
 
@@ -146,7 +150,7 @@ app/src/main/java/com/example/dsy1105_002d_vgrinen_bsanhueza/
 │   ├── AppDatabase.kt           # Room v2 (usuarios + cuentas), singleton con getDatabase(context)
 │   ├── UsuarioEntity.kt         # Tabla "usuarios" (registro integral)
 │   ├── UsuarioDao.kt            # Flow de usuarios, getPorId, insertar, eliminar, buscarPorCorreo
-│   ├── CuentaEntity.kt          # Tabla "cuentas" (Crear cuenta): correo y usuario únicos, clave con hash
+│   ├── CuentaEntity.kt          # Tabla "cuentas" (Crear cuenta): usuario único y clave con hash
 │   ├── CuentaDao.kt             # Insertar y buscar por correo o nombre de usuario
 │   ├── Seguridad.kt             # Sal aleatoria y hash SHA-256 de contraseñas
 │   ├── Converters.kt            # TypeConverter Date <-> Long
@@ -154,7 +158,7 @@ app/src/main/java/com/example/dsy1105_002d_vgrinen_bsanhueza/
 │   └── EstadoDataStore.kt       # DataStore: estado del modo (Guía 12)
 ├── model/
 │   ├── LoginUiState.kt, LoginErrores.kt, Usuario.kt, Rol.kt   # Login y roles
-│   ├── CuentaUiState.kt, CuentaErrores.kt, Paises.kt          # Crear cuenta y lista de países
+│   ├── CuentaUiState.kt, CuentaErrores.kt                     # Crear cuenta (usuario y contraseña)
 │   └── UsuarioUiState.kt, UsuarioErrores.kt                   # Registro integral
 ├── repository/
 │   ├── UsuarioRepository.kt     # Mediador entre UsuarioDao y el ViewModel
@@ -238,7 +242,14 @@ Cada pantalla nueva tiene dos funciones: `XxxScreen`, que conecta el ViewModel, 
 | `panel`         | `PanelScreen`            | Indicadores y alertas críticas (Supervisor)          |
 | `eventos`       | `EventosScreen`          | Eventos y alertas con filtros                        |
 | `evento/{eventoId}` | `DetalleEventoScreen` | Detalle, acciones e historial de un evento          |
+| `inicio`        | `InicioScreen`           | Resumen del turno (Operador)                         |
+| `alertas`       | `AlertasScreen`          | Alertas activas, críticas primero                    |
+| `alerta/{eventoId}` | `DetalleEventoScreen` | El mismo detalle, abierto desde Alertas             |
 | `camaras`       | `CamarasScreen`          | Estado de las cámaras                                |
+| `camara/{camaraId}` | `DetalleCamaraScreen` | Vista simulada, controles y estado del dispositivo  |
+| `reportar_incidencia` | `ReportarIncidenciaScreen` | Formulario simulado de incidencias           |
+| `cambiar_clave` | `CambiarClaveScreen`     | Cambio de contraseña simulado (Perfil)               |
+| `informacion/{tema}` | `InformacionScreen` | Ayuda y soporte / Términos y políticas (Perfil)     |
 | `usuarios`      | `UsuariosScreen`         | Usuarios de prueba y roles (Administrador)           |
 | `mi_perfil`     | `PerfilGuardianScreen`   | Sesión, herramientas de prueba y módulos anteriores  |
 | `bienvenida`    | `BienvenidaScreen`       | Menú anterior; se conserva pero ya no se navega a él |
@@ -248,7 +259,7 @@ Cada pantalla nueva tiene dos funciones: `XxxScreen`, que conecta el ViewModel, 
 | `resumen`       | `ResumenScreen`          | Datos del registro recién guardado                   |
 | `listado`       | `ListadoOfflineScreen`   | Usuarios guardados en ROOM                           |
 
-Tras iniciar sesión se abre la pantalla de inicio del rol (`Rutas.inicioPara`). Las rutas `panel`, `eventos`, `camaras`, `usuarios` y `mi_perfil` llevan la barra inferior, que solo muestra las pestañas permitidas para el rol.
+Tras iniciar sesión se abre la pantalla de inicio del rol (`Rutas.inicioPara`). Las pantallas de Modo Guardián (pestañas y sus pantallas secundarias) llevan la barra inferior, que solo muestra las pestañas permitidas para el rol.
 
 `LoginViewModel` se comparte entre `login` y las pantallas con sesión; `RegistroCuentaViewModel` se usa en `crear_cuenta`; `UsuarioViewModel` se comparte entre `registro`, `resumen` y `listado`. Al crear una cuenta, `crear_cuenta` avisa al `login` mediante el `savedStateHandle` y vuelve a él con `popBackStack()`.
 
@@ -259,9 +270,9 @@ Tras iniciar sesión se abre la pantalla de inicio del rol (`Rutas.inicioPara`).
 ### Login
 | Campo        | Reglas                                                 | Mensaje de error (ejemplo)                |
 |--------------|--------------------------------------------------------|-------------------------------------------|
-| Correo       | Obligatorio y con formato válido (`texto@dominio.ext`) | "Correo inválido (ej: nombre@dominio.cl)" |
+| Usuario o correo | Obligatorio; si lleva `@`, con formato de correo (`texto@dominio.ext`) | "Correo inválido (ej: nombre@dominio.cl)" |
 | Contraseña   | Obligatoria                                            | "Campo obligatorio"                       |
-| Credenciales | Deben coincidir con un usuario de prueba o una cuenta creada | "Correo o contraseña incorrectos"   |
+| Credenciales | Deben coincidir con un usuario de prueba o una cuenta creada | "Usuario o contraseña incorrectos"  |
 
 **Notas:**
 
@@ -273,12 +284,9 @@ Tras iniciar sesión se abre la pantalla de inicio del rol (`Rutas.inicioPara`).
 ### Crear cuenta
 | Campo               | Reglas                                                                                   | Mensaje de error                                                           |
 |---------------------|------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
-| Correo              | Obligatorio, formato válido y no registrado                                              | "Correo inválido (ej: nombre@dominio.cl)" / "Este correo ya está registrado" |
-| Contraseña          | Mínimo 15 caracteres, **o** mínimo 8 con al menos un número y una letra minúscula        | "Mínimo 15 caracteres, o 8 con al menos un número y una minúscula"         |
+| Usuario             | Solo letras, números y guiones simples; no puede empezar ni terminar con guion; no repetido | "Solo letras, números y guiones simples; no puede empezar ni terminar con guion" / "Ese nombre de usuario ya está en uso" |
+| Contraseña          | Obligatoria, mínimo 6 caracteres                                                         | "Mínimo 6 caracteres"                                                      |
 | Confirmar contraseña| Obligatoria e igual a la contraseña                                                      | "Confirma tu contraseña" / "Las contraseñas no coinciden"                  |
-| Nombre de usuario   | Solo letras, números y guiones simples; no puede empezar ni terminar con guion; no repetido | "Solo letras, números y guiones simples; no puede empezar ni terminar con guion" / "Ese nombre de usuario ya está en uso" |
-| País / Región       | Se elige de una lista (Chile por defecto)                                                | —                                                                          |
-| Preferencias de correo | Casilla opcional                                                                      | —                                                                          |
 
 Al presionar **Crear cuenta** se valida todo el formulario; solo si es válido y no hay duplicados se guarda en ROOM y se vuelve al login.
 
@@ -347,11 +355,12 @@ El archivo `local.properties` (ruta del SDK) lo genera Android Studio en cada eq
 ## Cómo probar
 
 ### Modo Guardián
-1. Ingresa con `operador@guardian.test` / `123456`: se abre **Eventos y alertas**. Prueba los filtros y abre un evento pendiente.
-2. En el detalle presiona **Tomar evento**, escribe una nota y presiona **Marcar como atendido**: cambian el estado y el historial, y los botones quedan deshabilitados.
+1. Ingresa con `operador@guardian.test` / `123456`: se abre **Inicio**. Toca una cámara para ver su detalle y sus controles, y prueba **Reportar incidencia**.
+1. Abre **Alertas** y luego **Eventos**: prueba el buscador y los filtros y abre un evento pendiente.
+2. En la **Alerta Crítica** presiona **Confirmar Alerta - Enviar a Central** y luego **Marcar como atendido** (o **Falsa Alarma**): cambian el estado y el historial, y los botones quedan deshabilitados.
 3. Revisa **Cámaras**: la cámara del evento atendido ya no muestra esa alerta pendiente.
-4. En **Perfil** activa **Simular sin conexión** y vuelve a Eventos: aparece el aviso "Sin conexión. Mostrando datos guardados." con el botón **Reintentar**. Desactívalo y presiona Reintentar.
-5. En **Perfil** presiona **Enviar notificación de prueba** y acepta el permiso.
+4. En **Perfil**, el engranaje abre **Herramientas**: activa **Simular sin conexión** y vuelve a Eventos: aparece el aviso "Sin conexión. Mostrando datos guardados." con el botón **Reintentar**. Desactívalo y presiona Reintentar.
+5. En **Herramientas** presiona **Enviar notificación de prueba** y acepta el permiso.
 6. Cierra sesión e ingresa con `supervisor@guardian.test`: aparece el **Panel** con los indicadores, y el detalle de un evento no tiene botones de acción.
 7. Cierra sesión e ingresa con `admin@guardian.test`: solo ve **Usuarios** y **Perfil**, y puede cambiar el rol de los otros usuarios de prueba.
 
@@ -361,9 +370,10 @@ El archivo `local.properties` (ruta del SDK) lo genera Android Studio en cada eq
 
 | Archivo                         | Qué comprueba                                                                 |
 |---------------------------------|-------------------------------------------------------------------------------|
-| `LoginViewModelTest`            | Validaciones, credenciales incorrectas y rol de cada usuario                  |
+| `LoginViewModelTest`            | Validaciones, credenciales incorrectas, rol de cada usuario, ingreso con nombre de usuario y Recordarme |
+| `RegistroCuentaViewModelTest`   | Crear cuenta: campos obligatorios, contraseñas que no coinciden, usuario repetido y guardado |
 | `EventosViewModelTest`          | Carga, error de red (con y sin copia local), reintento y filtros              |
-| `DetalleEventoViewModelTest`    | Carga, error de red y cambio de estado: tomar, escalar y marcar como atendido |
+| `DetalleEventoViewModelTest`    | Carga, error de red y cambio de estado: tomar, escalar, confirmar alerta, falsa alarma y marcar como atendido |
 | `EventoRepositoryTest`          | Repositorio con `ApiService` simulado (`coEvery`): GET, POST, PUT y copia local |
 | `PermisosTest`                  | Secciones que ve cada rol                                                     |
 
@@ -375,8 +385,8 @@ El archivo `local.properties` (ruta del SDK) lo genera Android Studio en cada eq
 
 | Archivo                       | Qué comprueba                                                              |
 |-------------------------------|----------------------------------------------------------------------------|
-| `EventosContenidoTest`        | La lista muestra los títulos, abre el detalle y muestra el banner de error |
-| `DetalleEventoContenidoTest`  | Botón "Marcar como atendido": visible, habilitado o no según el estado y el rol |
+| `EventosContenidoTest`        | El historial muestra los eventos, filtra por pestaña, abre el detalle y muestra el banner de error |
+| `DetalleEventoContenidoTest`  | Acciones de la alerta (confirmar, falsa alarma, marcar como atendido): visibles y habilitadas según el estado y el rol |
 
 ```bash
 ./gradlew :app:connectedDebugAndroidTest
@@ -388,8 +398,8 @@ En Windows el comando es `.\gradlew.bat` en lugar de `./gradlew`. En Android Stu
 1. En el login, presiona **"¿No tienes cuenta? Regístrate"**.
 2. Presiona **Crear cuenta** con campos vacíos o inválidos para ver los mensajes de error (por ejemplo, contraseñas distintas o un usuario que empieza con guion).
 3. Completa el formulario con datos válidos y crea la cuenta: vuelve al login con el aviso de cuenta creada.
-4. Inicia sesión con el correo y la contraseña recién creados (entras como Operador).
-5. Intenta registrar de nuevo el mismo correo o usuario: debe mostrar que ya están en uso.
+4. Inicia sesión con el usuario y la contraseña recién creados (entras como Operador).
+5. Intenta registrar de nuevo el mismo usuario: debe mostrar que ya está en uso.
 6. En Android Studio, abre **App Inspection → Database Inspector** y revisa la tabla `cuentas` (la clave aparece como hash).
 
 ### Módulo integral

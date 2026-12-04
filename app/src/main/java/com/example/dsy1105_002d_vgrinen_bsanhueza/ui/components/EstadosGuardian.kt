@@ -17,17 +17,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dsy1105_002d_vgrinen_bsanhueza.model.UiState
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.theme.AzulGuardian
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.theme.MediaBorde
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.theme.MediaFondo
-import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.theme.MediaTexto
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.theme.paleta
+import com.example.dsy1105_002d_vgrinen_bsanhueza.ui.theme.tenue
 
 // Dibuja una pantalla según su UiState:
 // - Cargando: indicador de progreso.
@@ -70,7 +67,7 @@ fun CargandoGuardian(modifier: Modifier = Modifier) {
     }
 }
 
-// Aviso ámbar del diseño ("Sin conexión. Mostrando datos guardados.") con un botón de acción
+// Aviso ámbar ("Sin conexión. Mostrando datos guardados.") con un botón de acción
 @Composable
 fun BannerAviso(
     mensaje: String,
@@ -80,19 +77,19 @@ fun BannerAviso(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MediaFondo),
-        border = BorderStroke(1.dp, MediaBorde)
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = paleta.ambar.tenue(0.12f)),
+        border = BorderStroke(1.dp, paleta.ambar.tenue(0.5f))
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text(text = mensaje, color = MediaTexto, fontSize = 13.sp)
+            Text(text = mensaje, color = paleta.ambar, fontSize = 13.sp)
             OutlinedButton(
                 onClick = onClick,
-                shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, AzulGuardian),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, paleta.ambar.tenue(0.6f)),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Color.White,
-                    contentColor = AzulGuardian
+                    containerColor = paleta.superficie,
+                    contentColor = paleta.texto
                 ),
                 modifier = Modifier
                     .padding(top = 8.dp)
